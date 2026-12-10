@@ -4,7 +4,7 @@ AetherLog is a **de-identified, offline-first, zero-backend** Progressive Web Ap
 
 > **Privacy by design:** No patient name, MRN, DOB, or admission date fields. Cases use UUIDs, age brackets, and case dates. Notes include a heuristic identifier warning. There is no server and no account.
 
-**Current version:** 1.1.0 (see [`CHANGELOG.md`](./CHANGELOG.md))
+**Current version:** 1.2.0 (see [`CHANGELOG.md`](./CHANGELOG.md))
 
 ## Highlights
 
@@ -16,6 +16,7 @@ AetherLog is a **de-identified, offline-first, zero-backend** Progressive Web Ap
 - **Academic portfolio:** attended vs delivered activities, CPD/CME log, local certificate storage (PDF/image blobs in IndexedDB).
 - **QI / Research tracker:** pipeline from idea/protocol to publication.
 - **Rotations & ABA leave tracker:** working-day counter against the 60-day CA-1–CA-3 cap, per-rotation case linkage/analytics (linked/unlinked cases, hours, target progress).
+- **Clinical Activities log:** track non-OR rotation activities (SICU, acute/chronic pain rounds, preop clinic, OB epidural follow-up, PACU, consults, etc.) with hours/encounter counts and rotation linkage.
 - **Milestones & exams:** CCC milestone radar (1.0–5.0 domains) and ITE percentile trend.
 - **Backup & export:** plain JSON, AES-GCM encrypted `.aetherlog` backup (password-protected), CSV case export, client-side credentialing PDF report (jsPDF).
 - **Linked folder backup:** optional File System Access API "Backup now" to a user-selected folder (e.g., iCloud/Google Drive/Dropbox-synced folder) in supported browsers.

@@ -10,6 +10,7 @@ import type {
   BoardExamRecord,
   ActiveTimerState,
   AppSettings,
+  ClinicalActivity,
 } from './schema';
 
 export interface KvRecord {
@@ -26,6 +27,7 @@ export class AetherLogDB extends Dexie {
   leaves!: Table<LeaveRecord, string>;
   milestones!: Table<MilestoneAssessment, string>;
   boardExams!: Table<BoardExamRecord, string>;
+  activities!: Table<ClinicalActivity, string>;
   timer!: Table<ActiveTimerState, string>;
   settings!: Table<AppSettings, string>;
   kv!: Table<KvRecord, string>;
@@ -55,6 +57,21 @@ export class AetherLogDB extends Dexie {
       leaves: 'id, startDate, endDate, type',
       milestones: 'id, date, pgyLevel',
       boardExams: 'id, date, exam, pgyLevel',
+      timer: 'id',
+      settings: 'id',
+      kv: 'key',
+    });
+    // v3: add clinical activities log (SICU, pain rounds, preop clinic, etc.)
+    this.version(3).stores({
+      cases: 'id, date, surgicalSpecialty, primaryTechnique, urgency, [date+id]',
+      cpd: 'id, dateCompleted, expiryDate, category',
+      academics: 'id, date, direction, type',
+      scholarly: 'id, status, track, startDate',
+      rotations: 'id, startDate, endDate, pgyLevel',
+      leaves: 'id, startDate, endDate, type',
+      milestones: 'id, date, pgyLevel',
+      boardExams: 'id, date, exam, pgyLevel',
+      activities: 'id, date, type, rotationId',
       timer: 'id',
       settings: 'id',
       kv: 'key',

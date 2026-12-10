@@ -15,6 +15,7 @@ import {
   AlertTriangle,
   Clock,
   ExternalLink,
+  Activity,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -41,18 +42,20 @@ import type {
   MilestoneAssessment,
   BoardExamRecord,
   ScholarlyStatus,
+  ClinicalActivity,
 } from '../db/schema';
 import { Card, SectionHeader, Badge, Modal, Field, EmptyState, Toggle, SegmentedControl } from '../components/ui';
 import { uid, todayISO, formatDate, cn, calcWorkingDaysInclusive, daysUntil, downloadBlob, safeFileName } from '../lib/utils';
 import { computeLeaveUsed } from '../lib/calculations';
 
-type Tab = 'academics' | 'cpd' | 'research' | 'rotations' | 'milestones';
+type Tab = 'academics' | 'cpd' | 'research' | 'rotations' | 'activities' | 'milestones';
 
 const TABS: { key: Tab; label: string; icon: React.ElementType }[] = [
   { key: 'academics', label: 'Academics', icon: GraduationCap },
   { key: 'cpd', label: 'CPD / CME', icon: BookOpen },
   { key: 'research', label: 'QI & Research', icon: FlaskConical },
   { key: 'rotations', label: 'Rotations & Leaves', icon: CalendarRange },
+  { key: 'activities', label: 'Activities', icon: Activity },
   { key: 'milestones', label: 'Milestones & Exams', icon: Award },
 ];
 
@@ -68,7 +71,7 @@ export function PortfolioPage() {
         <p className="text-sm text-clinical-cyan font-medium mb-1">Professional portfolio</p>
         <h1 className="page-title">Portfolio</h1>
         <p className="text-sm text-[#7E8CA2] mt-1.5">
-          Academics, CPD, research, rotations, leave, and milestones — all local and de-identified.
+          Academics, CPD, research, rotations, clinical activities, leave, and milestones — all local and de-identified.
         </p>
       </div>
 
@@ -98,6 +101,7 @@ export function PortfolioPage() {
       {tab === 'cpd' && <CpdTab />}
       {tab === 'research' && <ResearchTab />}
       {tab === 'rotations' && <RotationsTab />}
+      {tab === 'activities' && <ActivitiesTab />}
       {tab === 'milestones' && <MilestonesTab />}
     </div>
   );
@@ -1187,4 +1191,241 @@ function ExamModal({ open, initial, onClose, onSave }: { open: boolean; initial:
 }
 function blankExam(): BoardExamRecord {
   return { id: uid(), exam: 'ITE', date: todayISO(), notes: '' };
+}
+
+/* --------------------------------- Clinical Activities --------------------------------- */
+const ACTIVITY_TYPES: ClinicalActivity['type'][] = [
+  'SICU',
+  'Acute Pain Rounds',
+  'Chronic Pain Clinic',
+  'Preoperative Assessment',
+  'Obstetric Epidural Follow-up',
+  'PACU',
+  'Airway Management',
+  'Code / Trauma Response',
+  'Consult',
+  'Regional Block Rounds',
+  'Other',
+];
+
+function blankActivity(): ClinicalActivity {
+  return {
+    id: uid(),
+    date: todayISO(),
+    type: 'SICU',
+    title: '',
+    hospitalSite: '',
+    supervisor: '',
+    durationHours: 8,
+    patientCount: undefined,
+    notes: '',
+    tags: [],
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function ActivitiesTab() {
+  const items = useLiveQuery(() => db.activities.toArray(), [], []);
+  const rotations = useLiveQuery(() => db.rotations.toArray(), [], []);
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<ClinicalActivity | null>(null);
+  const [filter, setFilter] = useState<string>('All');
+
+  const rotationById = useMemo(() => new Map(rotations.map((r) => [r.id, r])), [rotations]);
+  const sorted = useMemo(() => {
+    const list = [...items].sort((a, b) => (b.date + (b.createdAt || '')).localeCompare(a.date + (a.createdAt || '')));
+    if (filter === 'All') return list;
+    return list.filter((i) => i.type === filter);
+  }, [items, filter]);
+
+  const totalHours = items.reduce((s, i) => s + (i.durationHours || 0), 0);
+  const totalEncounters = items.reduce((s, i) => s + (i.patientCount || 0), 0);
+  const typeCounts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const i of items) m.set(i.type, (m.get(i.type) || 0) + 1);
+    return Array.from(m.entries()).sort((a, b) => b[1] - a[1]);
+  }, [items]);
+
+  const save = async (record: ClinicalActivity) => {
+    await db.activities.put({ ...record, updatedAt: new Date().toISOString() });
+    setOpen(false);
+    setEditing(null);
+  };
+  const remove = async (id: string) => {
+    if (!confirm('Delete this activity?')) return;
+    await db.activities.delete(id);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="card p-4">
+          <div className="text-[11px] uppercase tracking-wider text-[#7E8CA2] font-semibold">Activities</div>
+          <div className="font-mono text-2xl font-semibold text-[#F0F4FA] mt-1">{items.length}</div>
+        </div>
+        <div className="card p-4">
+          <div className="text-[11px] uppercase tracking-wider text-[#7E8CA2] font-semibold">Total Hours</div>
+          <div className="font-mono text-2xl font-semibold text-clinical-cyan mt-1">{totalHours}</div>
+        </div>
+        <div className="card p-4">
+          <div className="text-[11px] uppercase tracking-wider text-[#7E8CA2] font-semibold">Encounters</div>
+          <div className="font-mono text-2xl font-semibold text-clinical-teal mt-1">{totalEncounters}</div>
+        </div>
+        <div className="card p-4">
+          <div className="text-[11px] uppercase tracking-wider text-[#7E8CA2] font-semibold">Types Logged</div>
+          <div className="font-mono text-2xl font-semibold text-[#F0F4FA] mt-1">{typeCounts.length}</div>
+        </div>
+      </div>
+
+      <Card>
+        <SectionHeader
+          title="Rotation / Clinical Activities"
+          subtitle="Log SICU, pain rounds, preop clinic, OB epidural follow-up, and other non-OR activities."
+          action={
+            <button onClick={() => { setEditing(null); setOpen(true); }} className="btn-primary btn-sm">
+              <Plus size={14} /> Add activity
+            </button>
+          }
+        />
+
+        <div className="flex gap-2 overflow-x-auto pb-1 mb-4">
+          {['All', ...ACTIVITY_TYPES].map((t) => (
+            <button
+              key={t}
+              onClick={() => setFilter(t)}
+              className={cn(
+                'px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap border transition-colors',
+                filter === t
+                  ? 'bg-clinical-cyan/10 text-clinical-cyan border-clinical-cyan/25'
+                  : 'bg-obsidian-900 text-[#8A96A8] border-[#2A3650] hover:text-[#D6DEE9]'
+              )}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+
+        {sorted.length === 0 ? (
+          <EmptyState
+            icon={<Activity size={22} />}
+            title={items.length === 0 ? 'No activities logged yet' : 'No matching activities'}
+            description="Track SICU shifts, acute/chronic pain rounds, preop clinic, OB epidural follow-up, and other non-OR rotation activities."
+            action={items.length === 0 ? <button onClick={() => setOpen(true)} className="btn-primary btn-sm"><Plus size={14} /> Add activity</button> : undefined}
+          />
+        ) : (
+          <div className="space-y-2">
+            {sorted.map((a) => {
+              const rot = a.rotationId ? rotationById.get(a.rotationId) : undefined;
+              return (
+                <div key={a.id} className="p-3 sm:p-4 rounded-xl bg-obsidian-900/50 border border-[#22304A] flex items-start gap-3">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm font-medium text-[#E8EDF4]">{a.title || a.type}</span>
+                      <Badge tone="cyan">{a.type}</Badge>
+                      {rot && <Badge tone="blue">{rot.serviceName}</Badge>}
+                    </div>
+                    <div className="text-xs text-[#7E8CA2] mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
+                      <span>{formatDate(a.date)}</span>
+                      {a.hospitalSite && <span>{a.hospitalSite}</span>}
+                      {a.supervisor && <span>Supervisor: {a.supervisor}</span>}
+                      <span className="font-mono text-[#A8B6CA]">{a.durationHours}h</span>
+                      {typeof a.patientCount === 'number' && a.patientCount > 0 && <span>{a.patientCount} patients/encounters</span>}
+                    </div>
+                    {a.notes && <p className="text-xs text-[#8A96A8] mt-1.5 line-clamp-2">{a.notes}</p>}
+                  </div>
+                  <div className="flex items-center gap-1 flex-shrink-0">
+                    <button onClick={() => { setEditing(a); setOpen(true); }} className="btn-ghost !p-2 text-[#6F7F96] hover:text-clinical-cyan"><Edit2 size={15} /></button>
+                    <button onClick={() => remove(a.id)} className="btn-ghost !p-2 text-[#6F7F96] hover:text-clinical-rose"><Trash2 size={15} /></button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Card>
+
+      <ActivityModal
+        open={open}
+        initial={editing}
+        rotations={rotations}
+        onClose={() => { setOpen(false); setEditing(null); }}
+        onSave={save}
+      />
+    </div>
+  );
+}
+
+function ActivityModal({
+  open,
+  initial,
+  rotations,
+  onClose,
+  onSave,
+}: {
+  open: boolean;
+  initial: ClinicalActivity | null;
+  rotations: RotationBlock[];
+  onClose: () => void;
+  onSave: (r: ClinicalActivity) => void;
+}) {
+  const [draft, setDraft] = useState<ClinicalActivity>(blankActivity());
+  useEffect(() => { if (open) setDraft(initial ? structuredClone(initial) : blankActivity()); }, [open, initial]);
+  const set = (k: keyof ClinicalActivity, v: any) => setDraft((d) => ({ ...d, [k]: v }));
+
+  return (
+    <Modal open={open} onClose={onClose} title={initial ? 'Edit activity' : 'Log rotation activity'} wide>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Field label="Activity type">
+          <select className="input" value={draft.type} onChange={(e) => set('type', e.target.value)}>
+            {ACTIVITY_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+        </Field>
+        <Field label="Date">
+          <input type="date" className="input" value={draft.date} onChange={(e) => set('date', e.target.value)} />
+        </Field>
+        <Field label="Title / summary" className="sm:col-span-2">
+          <input className="input" value={draft.title} onChange={(e) => set('title', e.target.value)} placeholder="e.g. SICU day shift, Morning acute pain rounds" />
+        </Field>
+        <Field label="Rotation block (optional)">
+          <select className="input" value={draft.rotationId || ''} onChange={(e) => set('rotationId', e.target.value || undefined)}>
+            <option value="">— No rotation linked —</option>
+            {[...rotations].sort((a, b) => (b.startDate || '').localeCompare(a.startDate || '')).map((r) => (
+              <option key={r.id} value={r.id}>{r.pgyLevel} · {r.serviceName} ({r.startDate} → {r.endDate})</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Hospital / site">
+          <input className="input" value={draft.hospitalSite} onChange={(e) => set('hospitalSite', e.target.value)} placeholder="e.g. SICU, Pain Clinic, Preop Clinic" />
+        </Field>
+        <Field label="Supervisor">
+          <input className="input" value={draft.supervisor} onChange={(e) => set('supervisor', e.target.value)} placeholder="Name or initials" />
+        </Field>
+        <Field label="Duration (hours)">
+          <input type="number" min="0" step="0.25" className="input font-mono" value={draft.durationHours} onChange={(e) => set('durationHours', Number(e.target.value))} />
+        </Field>
+        <Field label="Patients / encounters (optional)">
+          <input type="number" min="0" className="input font-mono" value={draft.patientCount ?? ''} onChange={(e) => set('patientCount', e.target.value === '' ? undefined : Number(e.target.value))} />
+        </Field>
+        <Field label="Tags (comma-separated)">
+          <input className="input" value={draft.tags.join(', ')} onChange={(e) => set('tags', e.target.value.split(',').map((s) => s.trim()).filter(Boolean))} placeholder="e.g. ICU, pain, preop" />
+        </Field>
+        <Field label="Notes (de-identified)" className="sm:col-span-2" hint="No patient names, MRNs, DOBs, or identifiers.">
+          <textarea className="input min-h-[90px]" value={draft.notes} onChange={(e) => set('notes', e.target.value)} placeholder="De-identified reflection or activity notes..." />
+        </Field>
+      </div>
+      <div className="flex justify-end gap-2 mt-5">
+        <button onClick={onClose} className="btn-secondary">Cancel</button>
+        <button
+          onClick={() => {
+            if (!draft.title.trim() && !draft.type) return alert('Title or activity type is required.');
+            onSave({ ...draft, title: draft.title.trim() || draft.type });
+          }}
+          className="btn-primary"
+        >
+          Save
+        </button>
+      </div>
+    </Modal>
+  );
 }

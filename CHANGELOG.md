@@ -15,6 +15,21 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Case import from CSV (de-identified).
 - Multi-resident/device merge workflow guidance.
 - Additional analytics (supervision mix, complication trends, airway grade distribution).
+- Custom activity types/categories.
+
+## [1.2.0] - 2026-12-10
+
+### Added
+- **Clinical / Rotation Activities log (Portfolio → Activities):** log non-OR rotation activities including SICU, Acute Pain Rounds, Chronic Pain Clinic, Preoperative Assessment, Obstetric Epidural Follow-up, PACU, Airway Management, Code/Trauma Response, Consult, Regional Block Rounds, and Other.
+- Activity fields: date, type, title, rotation link (optional), site, supervisor, duration hours, patient/encounter count, tags, and de-identified notes.
+- Activity summary cards (count, total hours, encounters, types logged) and type filter.
+- Demo data includes sample clinical activities.
+- Export/import includes `activities` (backward-compatible with older backups).
+
+### Changed
+- IndexedDB schema bumped to **v3** (adds `activities` store).
+- Settings “Delete everything” and import replace-mode now include activities.
+- App version bumped to 1.2.0.
 
 ## [1.1.0] - 2026-12-10
 

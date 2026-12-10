@@ -8,6 +8,7 @@ import type {
   LeaveRecord,
   MilestoneAssessment,
   BoardExamRecord,
+  ClinicalActivity,
 } from '../db/schema';
 import { emptyAcgmeFlags } from '../db/schema';
 import { uid } from './utils';
@@ -132,7 +133,15 @@ export async function seedDemoData(): Promise<void> {
     { id: uid(), exam: 'ITE', date: monthOffset(4, 10), pgyLevel: 'CA-1', score: 32, percentile: 55, notes: 'Demo ITE result', demo: true },
   ];
 
-  await db.transaction('rw', [db.cases, db.cpd, db.academics, db.scholarly, db.rotations, db.leaves, db.milestones, db.boardExams], async () => {
+  const activities: ClinicalActivity[] = [
+    { id: uid(), date: isoDaysAgo(3), type: 'SICU', title: 'SICU day shift (demo)', rotationId: rotGeneral.id, hospitalSite: 'University Hospital', supervisor: 'Dr. Demo', durationHours: 10, patientCount: 8, notes: 'Ventilator rounds, sedation weaning plans (de-identified).', tags: ['demo'], createdAt: now, updatedAt: now, demo: true },
+    { id: uid(), date: isoDaysAgo(6), type: 'Acute Pain Rounds', title: 'Acute pain service rounds (demo)', rotationId: rotGeneral.id, hospitalSite: 'University Hospital', supervisor: 'Dr. Demo', durationHours: 4, patientCount: 12, notes: 'Post-op epidural/PCA checks, block follow-ups.', tags: ['demo'], createdAt: now, updatedAt: now, demo: true },
+    { id: uid(), date: isoDaysAgo(10), type: 'Preoperative Assessment', title: 'Preop clinic (demo)', rotationId: rotGeneral.id, hospitalSite: 'Preop Clinic', supervisor: 'Dr. Demo', durationHours: 6, patientCount: 9, notes: 'Pre-op evaluations and optimization plans.', tags: ['demo'], createdAt: now, updatedAt: now, demo: true },
+    { id: uid(), date: isoDaysAgo(20), type: 'Chronic Pain Clinic', title: 'Chronic pain clinic (demo)', hospitalSite: 'Pain Clinic', supervisor: 'Dr. Demo', durationHours: 8, patientCount: 10, notes: 'Multimodal chronic pain evaluations.', tags: ['demo'], createdAt: now, updatedAt: now, demo: true },
+    { id: uid(), date: isoDaysAgo(32), type: 'Obstetric Epidural Follow-up', title: 'OB epidural follow-up (demo)', rotationId: rotOb.id, hospitalSite: "Women's Hospital", supervisor: 'Dr. Demo', durationHours: 2, patientCount: 6, notes: 'Postpartum epidural checks and satisfaction/complication screen.', tags: ['demo'], createdAt: now, updatedAt: now, demo: true },
+  ];
+
+  await db.transaction('rw', [db.cases, db.cpd, db.academics, db.scholarly, db.rotations, db.leaves, db.milestones, db.boardExams, db.activities], async () => {
     await db.rotations.bulkPut(rotations);
     await db.cases.bulkPut(cases);
     await db.cpd.bulkPut(cpd);
@@ -141,13 +150,14 @@ export async function seedDemoData(): Promise<void> {
     await db.leaves.bulkPut(leaves);
     await db.milestones.bulkPut(milestones);
     await db.boardExams.bulkPut(boardExams);
+    await db.activities.bulkPut(activities);
   });
 }
 
 export async function removeDemoData(): Promise<number> {
   let removed = 0;
-  await db.transaction('rw', [db.cases, db.cpd, db.academics, db.scholarly, db.rotations, db.leaves, db.milestones, db.boardExams], async () => {
-    const tables = [db.cases, db.cpd, db.academics, db.scholarly, db.rotations, db.leaves, db.milestones, db.boardExams] as const;
+  await db.transaction('rw', [db.cases, db.cpd, db.academics, db.scholarly, db.rotations, db.leaves, db.milestones, db.boardExams, db.activities], async () => {
+    const tables = [db.cases, db.cpd, db.academics, db.scholarly, db.rotations, db.leaves, db.milestones, db.boardExams, db.activities] as const;
     for (const table of tables) {
       const demoIds = (await (table as any).filter((r: any) => !!r.demo).primaryKeys()) as string[];
       if (demoIds.length) {

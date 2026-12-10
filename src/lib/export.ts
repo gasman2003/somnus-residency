@@ -9,10 +9,11 @@ import type {
   MilestoneAssessment,
   BoardExamRecord,
   AppSettings,
+  ClinicalActivity,
 } from '../db/schema';
 import { downloadBlob, readFileAsArrayBuffer, readFileAsText, todayISO } from './utils';
 
-const EXPORT_VERSION = 1;
+const EXPORT_VERSION = 2;
 const APP_NAME = 'AetherLog';
 
 type SerializableCpd = Omit<CpdCourseRecord, 'certificateBlob'> & {
@@ -33,6 +34,7 @@ export interface ExportPayload {
     leaves: LeaveRecord[];
     milestones: MilestoneAssessment[];
     boardExams: BoardExamRecord[];
+    activities?: ClinicalActivity[];
     settings: AppSettings | null;
   };
 }
@@ -57,7 +59,7 @@ function dataUrlToBlob(dataUrl: string): Blob {
 }
 
 export async function buildExportPayload(): Promise<ExportPayload> {
-  const [cases, cpd, academics, scholarly, rotations, leaves, milestones, boardExams, settings] =
+  const [cases, cpd, academics, scholarly, rotations, leaves, milestones, boardExams, activities, settings] =
     await Promise.all([
       db.cases.toArray(),
       db.cpd.toArray(),
@@ -67,6 +69,7 @@ export async function buildExportPayload(): Promise<ExportPayload> {
       db.leaves.toArray(),
       db.milestones.toArray(),
       db.boardExams.toArray(),
+      db.activities.toArray(),
       db.settings.get('settings'),
     ]);
 
@@ -98,6 +101,7 @@ export async function buildExportPayload(): Promise<ExportPayload> {
       leaves,
       milestones,
       boardExams,
+      activities,
       settings: settings ?? null,
     },
   };
@@ -193,7 +197,7 @@ export async function importFromFile(
   file: File,
   password?: string,
   mode: 'replace' | 'merge' = 'replace'
-): Promise<{ cases: number; cpd: number; academics: number }> {
+): Promise<{ cases: number; cpd: number; academics: number; activities: number }> {
   let payload: ExportPayload;
 
   const lower = file.name.toLowerCase();
@@ -229,7 +233,7 @@ export async function importFromFile(
 
   await db.transaction(
     'rw',
-    [db.cases, db.cpd, db.academics, db.scholarly, db.rotations, db.leaves, db.milestones, db.boardExams, db.settings],
+    [db.cases, db.cpd, db.academics, db.scholarly, db.rotations, db.leaves, db.milestones, db.boardExams, db.activities, db.settings],
     async () => {
       if (mode === 'replace') {
         await Promise.all([
@@ -241,6 +245,7 @@ export async function importFromFile(
           db.leaves.clear(),
           db.milestones.clear(),
           db.boardExams.clear(),
+          db.activities.clear(),
         ]);
       }
       if (data.cases?.length) await db.cases.bulkPut(data.cases);
@@ -251,6 +256,7 @@ export async function importFromFile(
       if (data.leaves?.length) await db.leaves.bulkPut(data.leaves);
       if (data.milestones?.length) await db.milestones.bulkPut(data.milestones);
       if (data.boardExams?.length) await db.boardExams.bulkPut(data.boardExams);
+      if (data.activities?.length) await db.activities.bulkPut(data.activities);
       if (data.settings) await db.settings.put({ ...data.settings, id: 'settings' });
     }
   );
@@ -259,6 +265,7 @@ export async function importFromFile(
     cases: data.cases?.length || 0,
     cpd: cpdRecords.length,
     academics: data.academics?.length || 0,
+    activities: data.activities?.length || 0,
   };
 }
 

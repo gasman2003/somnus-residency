@@ -260,6 +260,37 @@ export interface LeaveRecord {
   demo?: boolean;
 }
 
+// 5b. NON-OR / ROTATION CLINICAL ACTIVITIES
+export type ClinicalActivityType =
+  | 'SICU'
+  | 'Acute Pain Rounds'
+  | 'Chronic Pain Clinic'
+  | 'Preoperative Assessment'
+  | 'Obstetric Epidural Follow-up'
+  | 'PACU'
+  | 'Airway Management'
+  | 'Code / Trauma Response'
+  | 'Consult'
+  | 'Regional Block Rounds'
+  | 'Other';
+
+export interface ClinicalActivity {
+  id: string;
+  date: string;
+  type: ClinicalActivityType;
+  title: string;
+  rotationId?: string;
+  hospitalSite: string;
+  supervisor: string;
+  durationHours: number;
+  patientCount?: number;
+  notes: string; // de-identified
+  tags: string[];
+  createdAt: string;
+  updatedAt: string;
+  demo?: boolean;
+}
+
 // 6. ACGME MILESTONES & BOARD EXAMS
 export interface MilestoneAssessment {
   id: string;

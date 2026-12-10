@@ -137,7 +137,7 @@ export function SettingsPage() {
     setBusy('import'); setStatus(null);
     try {
       const result = await importFromFile(file, importPassword || undefined, importMode);
-      setStatus({ tone: 'ok', msg: `Import complete (${importMode}). Cases: ${result.cases}, CPD: ${result.cpd}, Academics: ${result.academics}.` });
+      setStatus({ tone: 'ok', msg: `Import complete (${importMode}). Cases: ${result.cases}, CPD: ${result.cpd}, Academics: ${result.academics}, Activities: ${result.activities}.` });
       // Refresh local draft from DB
       const fresh = await db.settings.get('settings');
       if (fresh) setDraft(structuredClone(fresh));
@@ -157,7 +157,7 @@ export function SettingsPage() {
 
   const handleClearAll = async () => {
     const ok = window.confirm(
-      'This will permanently delete ALL AetherLog data from this device (cases, CPD, academics, research, rotations, leaves, milestones, settings).\n\nThis cannot be undone. Export a backup first if you need it.\n\nContinue?'
+      'This will permanently delete ALL AetherLog data from this device (cases, CPD, academics, research, rotations, leaves, activities, milestones, settings).\n\nThis cannot be undone. Export a backup first if you need it.\n\nContinue?'
     );
     if (!ok) return;
     const ok2 = window.confirm('Really delete everything? This is the last confirmation.');
@@ -171,6 +171,7 @@ export function SettingsPage() {
       db.leaves.clear(),
       db.milestones.clear(),
       db.boardExams.clear(),
+      db.activities.clear(),
       db.timer.clear(),
       db.settings.clear(),
       db.kv.clear(),
@@ -699,7 +700,7 @@ export function SettingsPage() {
       <div className="text-[11px] text-[#5E6C82] pb-4 flex items-start gap-2">
         <Info size={13} className="mt-0.5 flex-shrink-0" />
         <p>
-          AetherLog v1.1.0 · Local-first PWA · Data stored in IndexedDB on this device. Install it from your browser menu ("Add to Home Screen" / "Install app") for the best offline experience.
+          AetherLog v1.2.0 · Local-first PWA · Data stored in IndexedDB on this device. Install it from your browser menu ("Add to Home Screen" / "Install app") for the best offline experience.
         </p>
       </div>
     </div>
